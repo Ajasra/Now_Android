@@ -1,0 +1,14 @@
+<resources>
+    <style name="Theme.NOWClock" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#08090B</item>
+        <item name="android:statusBarColor">#08090B</item>
+        <item name="android:navigationBarColor">#08090B</item>
+    </style>
+
+    <style name="Theme.NOWClock.Sleep" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#000000</item>
+        <item name="android:statusBarColor">#000000</item>
+        <item name="android:navigationBarColor">#000000</item>
+        <item name="android:windowFullscreen">true</item>
+    </style>
+</resources>

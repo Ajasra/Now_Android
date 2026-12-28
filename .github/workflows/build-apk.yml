@@ -1,0 +1,84 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main, 'feat/**' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Prepare release signing keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PW: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PW: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          KEYSTORE_PATH="/tmp/nowclock-release.jks"
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PW" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PW" ]; then
+            echo "$KEYSTORE_B64" | base64 --decode > "$KEYSTORE_PATH"
+            echo "RELEASE_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+            echo "RELEASE_KEYSTORE_PASSWORD=$KEYSTORE_PW" >> "$GITHUB_ENV"
+            echo "RELEASE_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "RELEASE_KEY_PASSWORD=$KEY_PW" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Signing secrets not set; generating temporary keystore."
+            keytool -genkeypair -v \
+              -keystore "$KEYSTORE_PATH" \
+              -alias nowclock \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass nowclock123 \
+              -keypass nowclock123 \
+              -dname "CN=NOWClock, OU=Personal, O=Ajasra, C=US"
+            echo "RELEASE_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+            echo "RELEASE_KEYSTORE_PASSWORD=nowclock123" >> "$GITHUB_ENV"
+            echo "RELEASE_KEY_ALIAS=nowclock" >> "$GITHUB_ENV"
+            echo "RELEASE_KEY_PASSWORD=nowclock123" >> "$GITHUB_ENV"
+          fi
+
+      - name: Run unit tests and assemble signed release APK
+        run: gradle testDebugUnitTest assembleRelease --stacktrace
+
+      - name: Verify no INTERNET permission in merged release manifest
+        run: |
+          MANIFEST=$(find app/build/intermediates/merged_manifests/release -name AndroidManifest.xml | head -n 1)
+          if [ -z "$MANIFEST" ]; then
+            echo "ERROR: Merged release AndroidManifest.xml not found."
+            exit 1
+          fi
+          if grep -qE '<uses-permission[^>]*android\.permission\.INTERNET' "$MANIFEST"; then
+            echo "ERROR: android.permission.INTERNET detected!"
+            exit 1
+          fi
+          echo "OK: No INTERNET permission found."
+
+      - name: Upload release APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nowclock-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
