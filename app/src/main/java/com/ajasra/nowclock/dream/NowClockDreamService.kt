@@ -8,14 +8,10 @@ import android.view.Gravity
 import android.widget.FrameLayout
 import android.widget.ImageView
 import com.ajasra.nowclock.NowClockApp
-import com.ajasra.nowclock.data.BalanceAssets
 import com.ajasra.nowclock.data.BatteryHelper
 import com.ajasra.nowclock.data.UnlockTracker
-import com.ajasra.nowclock.eink.AndroidTextRasterizer
 import com.ajasra.nowclock.eink.ClockState
-import com.ajasra.nowclock.eink.EInkBuffer
-import com.ajasra.nowclock.eink.toOledAndroidBitmap
-import com.ajasra.nowclock.faces.WatchfaceEngine
+import com.ajasra.nowclock.faces.VectorWatchfaceRenderer
 import kotlin.math.sin
 
 /**
@@ -71,16 +67,19 @@ class NowClockDreamService : DreamService() {
         val config = UnlockTracker.resolveConfig(this, app.preferences)
         val clockState = ClockState.now(BatteryHelper.watchyLevel(this))
 
-        val buffer = EInkBuffer(200, 200, AndroidTextRasterizer())
-        WatchfaceEngine.render(
-            eink = buffer,
-            face = config.activeFace,
-            state = clockState,
-            config = config,
-            showDigital = showDigital,
-            balanceBases = BalanceAssets.load(this)
+        val sizePx = (minOf(resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels) * 0.78f).toInt()
+        imageView.setImageBitmap(
+            VectorWatchfaceRenderer.renderToBitmap(
+                sizePx = sizePx,
+                face = config.activeFace,
+                state = clockState,
+                config = config,
+                showDigital = showDigital,
+                darkMode = true,
+                oledMode = true,
+                dimFactor = config.sleepBrightness
+            )
         )
-        imageView.setImageBitmap(buffer.toOledAndroidBitmap(config.sleepBrightness))
 
         if (config.sleepAntiBurnIn) {
             shiftStep++

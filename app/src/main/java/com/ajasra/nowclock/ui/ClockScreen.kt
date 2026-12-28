@@ -34,25 +34,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.ajasra.nowclock.data.BalanceAssets
 import com.ajasra.nowclock.data.BatteryHelper
-import com.ajasra.nowclock.eink.AndroidTextRasterizer
 import com.ajasra.nowclock.eink.ClockState
-import com.ajasra.nowclock.eink.EInkBuffer
 import com.ajasra.nowclock.eink.NowConfig
-import com.ajasra.nowclock.eink.toAndroidBitmap
-import com.ajasra.nowclock.faces.WatchfaceEngine
+import com.ajasra.nowclock.faces.VectorWatchfaceRenderer
 import com.ajasra.nowclock.widget.NowClockWidgetProvider
 import kotlinx.coroutines.delay
-import kotlin.math.roundToInt
 
 @Composable
 fun ClockScreen(
@@ -77,14 +70,6 @@ fun ClockScreen(
     }
 
     val darkMode = config.effectiveDarkMode()
-    val rasterizer = remember { AndroidTextRasterizer() }
-    val balanceBases = remember { BalanceAssets.load(context) }
-
-    val frameBitmap = remember(config, clockState, showDigital, darkMode) {
-        val buf = EInkBuffer(200, 200, rasterizer)
-        WatchfaceEngine.render(buf, config.activeFace, clockState, config, showDigital, balanceBases)
-        buf.toAndroidBitmap(darkMode).asImageBitmap()
-    }
 
     val hh = (if (config.is24h) clockState.hour else clockState.hour12).toString().padStart(2, '0')
     val mm = clockState.minute.toString().padStart(2, '0')
@@ -169,10 +154,14 @@ fun ClockScreen(
                             .border(1.dp, NowColors.BorderSubtle)
                             .clickable { showDigital = !showDigital }
                     ) {
-                        drawImage(
-                            image = frameBitmap,
-                            dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
-                            filterQuality = FilterQuality.None
+                        VectorWatchfaceRenderer.render(
+                            canvas = drawContext.canvas.nativeCanvas,
+                            sizePx = minOf(size.width, size.height),
+                            face = config.activeFace,
+                            state = clockState,
+                            config = config,
+                            showDigital = showDigital,
+                            darkMode = darkMode
                         )
                     }
                 }

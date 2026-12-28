@@ -6,22 +6,14 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.Rect
 import android.widget.RemoteViews
 import com.ajasra.nowclock.MainActivity
 import com.ajasra.nowclock.NowClockApp
 import com.ajasra.nowclock.R
-import com.ajasra.nowclock.data.BalanceAssets
 import com.ajasra.nowclock.data.BatteryHelper
 import com.ajasra.nowclock.data.UnlockTracker
-import com.ajasra.nowclock.eink.AndroidTextRasterizer
 import com.ajasra.nowclock.eink.ClockState
-import com.ajasra.nowclock.eink.EInkBuffer
-import com.ajasra.nowclock.eink.toAndroidBitmap
-import com.ajasra.nowclock.faces.WatchfaceEngine
+import com.ajasra.nowclock.faces.VectorWatchfaceRenderer
 
 /**
  * Resizable Home Screen & Lock Screen (keyguard) widget rendering the active NOW watchface.
@@ -84,23 +76,14 @@ class NowClockWidgetProvider : AppWidgetProvider() {
         val clockState = ClockState.now(BatteryHelper.watchyLevel(context))
         val darkMode = config.effectiveDarkMode()
 
-        val buffer = EInkBuffer(200, 200, AndroidTextRasterizer())
-        WatchfaceEngine.render(
-            eink = buffer,
+        val scaled = VectorWatchfaceRenderer.renderToBitmap(
+            sizePx = 1024,
             face = config.activeFace,
             state = clockState,
             config = config,
             showDigital = showDigital,
-            balanceBases = BalanceAssets.load(context)
+            darkMode = darkMode
         )
-
-        // Crisp 3x nearest-neighbor upscale (600x600) so ImageView stays razor sharp on high-DPI screens
-        val raw = buffer.toAndroidBitmap(darkMode)
-        val scaled = Bitmap.createBitmap(600, 600, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(scaled)
-        val paint = Paint().apply { isFilterBitmap = false }
-        canvas.drawBitmap(raw, Rect(0, 0, 200, 200), Rect(0, 0, 600, 600), paint)
-        raw.recycle()
 
         val views = RemoteViews(context.packageName, R.layout.widget_now_clock)
         views.setImageViewBitmap(R.id.widget_watchface, scaled)

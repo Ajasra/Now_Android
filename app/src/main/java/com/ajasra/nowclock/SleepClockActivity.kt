@@ -26,26 +26,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import com.ajasra.nowclock.data.BalanceAssets
 import com.ajasra.nowclock.data.BatteryHelper
 import com.ajasra.nowclock.data.UnlockTracker
-import com.ajasra.nowclock.eink.AndroidTextRasterizer
 import com.ajasra.nowclock.eink.ClockState
-import com.ajasra.nowclock.eink.EInkBuffer
-import com.ajasra.nowclock.eink.toOledAndroidBitmap
-import com.ajasra.nowclock.faces.WatchfaceEngine
+import com.ajasra.nowclock.faces.VectorWatchfaceRenderer
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -93,14 +87,6 @@ private fun SleepClockScreen(onExit: () -> Unit) {
 
     val config = remember(tick) { UnlockTracker.resolveConfig(context, app.preferences) }
     val clockState = remember(tick) { ClockState.now(BatteryHelper.watchyLevel(context)) }
-    val rasterizer = remember { AndroidTextRasterizer() }
-    val balanceBases = remember { BalanceAssets.load(context) }
-
-    val imageBitmap = remember(config, clockState, showDigital) {
-        val buf = EInkBuffer(200, 200, rasterizer)
-        WatchfaceEngine.render(buf, config.activeFace, clockState, config, showDigital, balanceBases)
-        buf.toOledAndroidBitmap(config.sleepBrightness).asImageBitmap()
-    }
 
     val shiftX = if (config.sleepAntiBurnIn) (sin(tick * 0.7) * 16).roundToInt() else 0
     val shiftY = if (config.sleepAntiBurnIn) (sin(tick * 0.43) * 20).roundToInt() else 0
@@ -127,10 +113,16 @@ private fun SleepClockScreen(onExit: () -> Unit) {
                     .fillMaxWidth(0.78f)
                     .aspectRatio(1f)
             ) {
-                drawImage(
-                    image = imageBitmap,
-                    dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
-                    filterQuality = FilterQuality.None
+                VectorWatchfaceRenderer.render(
+                    canvas = drawContext.canvas.nativeCanvas,
+                    sizePx = minOf(size.width, size.height),
+                    face = config.activeFace,
+                    state = clockState,
+                    config = config,
+                    showDigital = showDigital,
+                    darkMode = true,
+                    oledMode = true,
+                    dimFactor = config.sleepBrightness
                 )
             }
             Text(
